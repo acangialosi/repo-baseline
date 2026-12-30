@@ -5,17 +5,15 @@ It copies files only. Repository settings are applied by `New-RepoBaseline.ps1`.
 
 ## New repository
 
-1. Select **Use this template** and create the repository.
-2. In `AGENTS.md`, fill in "This repository".
-3. Add the project's build and test workflow, and its ecosystem in `.github/dependabot.yml`.
-4. Preview, then apply the settings (needs the GitHub CLI, signed in as the owner):
+With the GitHub CLI signed in as the owner, run this from a clone of this template:
 
-   ```powershell
-   .\New-RepoBaseline.ps1 -Repo <name> -Checks security -WhatIf
-   .\New-RepoBaseline.ps1 -Repo <name> -Checks security
-   ```
+```powershell
+.\New-RepoBaseline.ps1 -Repo <name> -Create
+```
 
-5. Once the build and test jobs exist, run it again and name them all: `-Checks security, test`.
+It creates a private repository (add `-Public` for a public one) and applies the settings. The agent's
+first pull request then describes the project and fills in the `test` job, which fails until it does.
+See "First pull request" in `AGENTS.md`.
 
 Changes to this template go through a pull request, like any other repository.
 
@@ -26,6 +24,7 @@ Changes to this template go through a pull request, like any other repository.
 - `copilot-review`: a check that passes once Copilot has reviewed the latest commit. No approval needed.
   Comment threads must be resolved before merging.
 - `security`: a secret scan of the full history.
+- `test`: fails until the project adds its build and tests.
 - Settings: squash merge only, Dependabot alerts, branch rulesets. Public repositories also get secret
   scanning, push protection, private vulnerability reporting and CodeQL.
 

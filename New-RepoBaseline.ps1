@@ -4,20 +4,25 @@
 .DESCRIPTION
   Needs the GitHub CLI signed in as the repository owner. Safe to run again.
   Run with -WhatIf first: it reads current settings and prints what would change.
+.PARAMETER Create
+  Create the repository from the repo-baseline template first, private unless -Public is given.
+  Does nothing extra if the repository already exists.
 .PARAMETER Checks
-  Names of the GitHub Actions jobs that must pass before a merge. Run again with this once the
-  project has its build and test jobs. When omitted, existing required checks are kept.
+  Names of the GitHub Actions jobs that must pass before a merge. When omitted, existing required
+  checks are kept; a repository with none gets 'security' and 'test' if it has those workflows.
 .PARAMETER RequireCodeOwnerReview
   Require code-owner review. Use only once agents open pull requests under an identity other than
   yours: you cannot approve your own pull request.
 .EXAMPLE
-  .\New-RepoBaseline.ps1 -Repo my-app -Checks test, security -WhatIf
+  .\New-RepoBaseline.ps1 -Repo my-app -Create
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param(
     [Parameter(Mandatory)][string]$Repo,
     [string]$Owner,
     [string[]]$Checks,
+    [switch]$Create,
+    [switch]$Public,
     [switch]$RequireCodeOwnerReview
 )
 
@@ -70,6 +75,25 @@ function Set-Ruleset {
 if (-not $Owner) { $Owner = & gh api user --jq .login }
 $base = "repos/$Owner/$Repo"
 
+if ($Create) {
+    $null = & gh api $base 2>$null
+    if ($LASTEXITCODE -ne 0) {
+        $visibility = if ($Public) { 'public' } else { 'private' }
+        if (-not $PSCmdlet.ShouldProcess("$Owner/$Repo", "Create a $visibility repository from repo-baseline")) {
+            Write-Host 'The settings can be previewed once the repository exists.'
+            exit 0
+        }
+        & gh repo create "$Owner/$Repo" --template "$Owner/repo-baseline" "--$visibility"
+        if ($LASTEXITCODE -ne 0) { Write-Error "Could not create $Owner/$Repo."; exit 1 }
+        # The template's files are copied after the repository appears.
+        foreach ($attempt in 1..30) {
+            $null = & gh api "$base/contents/.github/workflows/copilot-review.yml" 2>$null
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 2
+        }
+    }
+}
+
 try {
     $info = Invoke-Gh @($base) | ConvertFrom-Json
     $rulesets = @{}
@@ -102,6 +126,12 @@ $required = @($Checks | Where-Object { $_ } | ForEach-Object { @{ context = $_; 
 if (-not $required -and $main) {
     $required = @($main.rules | Where-Object { $_.type -eq 'required_status_checks' } |
         ForEach-Object { $_.parameters.required_status_checks })
+}
+if (-not $required) {
+    foreach ($name in 'security', 'test') {
+        $null = & gh api "$base/contents/.github/workflows/$name.yml" 2>$null
+        if ($LASTEXITCODE -eq 0) { $required += @{ context = $name; integration_id = 15368 } }
+    }
 }
 # Require the Copilot review check only once its workflow is on the default branch;
 # requiring a check that no workflow reports would block every pull request.
