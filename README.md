@@ -17,6 +17,8 @@ It copies files only. Repository settings are applied by `New-RepoBaseline.ps1`.
 
 5. Once the build and test jobs exist, run it again and name them all: `-Checks security, test`.
 
+Changes to this template go through a pull request, like any other repository.
+
 ## What you get
 
 - Agent rules (`AGENTS.md`): iterate in draft, merge when checks and review pass, and ask the owner
