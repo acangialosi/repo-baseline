@@ -41,3 +41,16 @@ The sections under "This repository" may be stricter than these rules.
 **Merge rule:** an implementation request includes merging; don't wait to be asked. Sensitive changes above still need confirmation.
 
 <!-- Add: what this project is, how to set it up and test it, and what agents must not run. -->
+
+### First pull request
+
+Until "This repository" describes the project, the first pull request must:
+
+1. Run `.\New-RepoBaseline.ps1 -Repo <name> -WhatIf`, show the owner the output, and run it without
+   `-WhatIf` once the owner agrees. If this session cannot change repository settings, give the owner
+   both commands instead, and say in the pull request that the settings are not applied yet.
+2. Describe the project under "This repository".
+3. Replace the placeholder step in `.github/workflows/test.yml` with its build and tests.
+4. Add its ecosystem to `.github/dependabot.yml`.
+
+Then delete this section.
