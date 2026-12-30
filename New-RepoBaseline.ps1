@@ -7,6 +7,8 @@
 .PARAMETER Create
   Create the repository from the repo-baseline template first, private unless -Public is given.
   Does nothing extra if the repository already exists.
+.PARAMETER Template
+  The template that -Create copies. Defaults to repo-baseline in your own account.
 .PARAMETER Checks
   Names of the GitHub Actions jobs that must pass before a merge. When omitted, existing required
   checks are kept; a repository with none gets 'security' and 'test' if it has those workflows.
@@ -23,6 +25,7 @@ param(
     [string[]]$Checks,
     [switch]$Create,
     [switch]$Public,
+    [string]$Template,
     [switch]$RequireCodeOwnerReview
 )
 
@@ -83,13 +86,19 @@ if ($Create) {
             Write-Host 'The settings can be previewed once the repository exists.'
             exit 0
         }
-        & gh repo create "$Owner/$Repo" --template "$Owner/repo-baseline" "--$visibility"
+        if (-not $Template) { $Template = "$(& gh api user --jq .login)/repo-baseline" }
+        & gh repo create "$Owner/$Repo" --template $Template "--$visibility"
         if ($LASTEXITCODE -ne 0) { Write-Error "Could not create $Owner/$Repo."; exit 1 }
         # The template's files are copied after the repository appears.
+        $copied = $false
         foreach ($attempt in 1..30) {
             $null = & gh api "$base/contents/.github/workflows/copilot-review.yml" 2>$null
-            if ($LASTEXITCODE -eq 0) { break }
+            if ($LASTEXITCODE -eq 0) { $copied = $true; break }
             Start-Sleep -Seconds 2
+        }
+        if (-not $copied) {
+            Write-Error "Created $Owner/$Repo, but the template files have not arrived. Run the script again shortly."
+            exit 1
         }
     }
 }
